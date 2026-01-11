@@ -1,10 +1,11 @@
 import sys
 import warnings
 import math
-
+import time
 
 
 import turtle # TODO: Remove for release
+
 
 # TODO: seperate into multible files and orginise
 
@@ -69,7 +70,6 @@ class Spring:
         direction = [v1-v2 for v1,v2 in zip(self.p1.boundPoint.asTuple(),self.p2.boundPoint.asTuple())]
         current_distance = math.sqrt(sum([x**2 for x in direction]))
         
-        #print(current_distance)
         
         if current_distance != 0:
             unit_direction = [v1/current_distance for v1 in direction]
@@ -128,9 +128,6 @@ def GenerateCircle(bindingPointsPhys):
                     continue
                 spring = Spring(point1,point2)
                 spring.rest_length = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(point1.boundPoint.asTuple(),point2.boundPoint.asTuple())]]))
-                #spring.stiffness = 1.0
-                #spring.dampening = 0.8
-                #spring.mass = 1.0
                 springs.append(spring)
     return points,physPoints,springs
     
@@ -145,7 +142,7 @@ class JiggleManager:
         self.boundOffsets = []
         self.bindingPointsPhys = []
         self.sub_steps = 8
-        self.fixed_dt = 0.005
+        self.fixed_dt = 0.01
         self.accumulator = 0.0
         
         
@@ -203,7 +200,6 @@ class JiggleManager:
         renderPoints = self.points.copy()
         renderPoints.extend(self.bindingPoints)
         turtle.color(0,1,0)
-        #self.RenderSprings(self.springs)
         turtle.color(1,0,0)
         self.RenderPoints(renderPoints)
         if update:
@@ -211,8 +207,10 @@ class JiggleManager:
         
     def tick(self,dt,currentTime):
         self.accumulator += dt
-        #print(sub_dt)
-        #for _ in range(sub_steps):
+        
+        if self.accumulator > 0.2:
+            self.accumulator = 0.2
+        print(self.accumulator, self.fixed_dt, int(self.accumulator/self.fixed_dt))
         while self.accumulator >= self.fixed_dt:
             self.accumulator -= self.fixed_dt
         
@@ -220,7 +218,6 @@ class JiggleManager:
                 spring.tick(self.fixed_dt)
             for point in self.physPoints:
                 point.tick(self.fixed_dt)
-            
             
 
             for boundOffset, bindingPoint, bindingPointPhys in zip(self.boundOffsets,self.bindingPoints,self.bindingPointsPhys):
@@ -240,10 +237,7 @@ if __name__ == "__main__":
     jiggleLowFps = JiggleManager()
     jiggleLowFps.AddCircle()
 
-    
-    
-    
-    import time
+
     startTime = time.time()
     
     simStartTime = time.time()
@@ -254,20 +248,8 @@ if __name__ == "__main__":
 
         dt = time.time() - startTime
         startTime = time.time()
-        #print(1/dt)
-    
-        #renderPoints = points.copy()
-        #renderPoints.extend(bindingPoints)
-        jiggle.Render(update = False)
         
-        jiggleLowFps.Render(clear = False)
+        jiggle.Render()
+        
         
         jiggle.tick(dt,time.time()-simStartTime)
-        #Render(renderPoints,springs)
-        
-        #dt = 0.01
-        
-        if time.time()-LastRenderTime > 0.2:
-            print(time.time()-LastRenderTime)
-            jiggleLowFps.tick(time.time()-simStartTime,time.time()-simStartTime)
-            LastRenderTime = time.time()
