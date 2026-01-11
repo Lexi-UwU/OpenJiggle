@@ -1,4 +1,5 @@
 import time
+import JiggleMesh
 from Core import *
 
 
@@ -8,8 +9,11 @@ if __name__ == "__main__":
     jiggle = JiggleManager()
     jiggle.AddCircle()
     
-    jiggleLowFps = JiggleManager()
-    jiggleLowFps.AddCircle()
+
+    
+    mesh = JiggleMesh.Mesh()
+    mesh.load("hair.jiggle")
+    jiggle.AddObject(mesh.data, 30)
 
 
     startTime = time.time()

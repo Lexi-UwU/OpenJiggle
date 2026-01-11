@@ -1,9 +1,9 @@
 
 import img
-
+import JiggleMesh
 
 def getByUV(im,uv):
-    return im.getPixel(int(uv[0]*im.width),int(uv[1]*im.height), "A")
+    return im.getPixel(int(uv[0]*im.width),int((1-uv[1])*im.height), "A")
     
 
 
@@ -120,48 +120,36 @@ def ComputeMesh(im,seed):
     triangles = []
     threshold = int(255*0.5)
     turtle.tracer(64)
-    cellsX = 32
-    cellsY = int(cellsX*(im.width/im.height))
-    cellsY = 32
+    cellsX = 8
+    cellsY = cellsX
+    s = 1/cellsX
     for x in range(cellsX-1):
         for y in range(cellsY-1):
-            uv0 = (x/cellsX,y/cellsY) # Center
-            uv1 = ((x+1)/cellsX,(y+0)/cellsY) # Center Left
-            uv2 = ((x+0)/cellsX,(y+1)/cellsY) # Top Middle
-            uv3 = ((x+1)/cellsX,(y+1)/cellsY) # Top left
+            # 1. Calculate UVs for the 4 corners + center
+            # Coordinates: u (horizontal), v (vertical)
+            u, v = x * s, y * s
             
-            uv4 = ((x-1)/cellsX,(y-0)/cellsY) # Right middle
-            uv5 = ((x-0)/cellsX,(y-1)/cellsY) # Middle bottom
-            uv6 = ((x-1)/cellsX,(y-1)/cellsY) # Bottom Right
+            # Corners (Standard Marching Squares)
+            v_bl = getByUV(im, (u, v)) > threshold
+            v_br = getByUV(im, (u + s, v)) > threshold
+            v_tr = getByUV(im, (u + s, v + s)) > threshold
+            v_tl = getByUV(im, (u, v + s)) > threshold
             
-            uv7 = ((x-1)/cellsX,(y+1)/cellsY) # Top Right
-            uv8 = ((x+1)/cellsX,(y-1)/cellsY) # Left Bottom
-            
-            
-            
-            
-            v0 = getByUV(im,uv0) > threshold
-            v1 = getByUV(im,uv1) > threshold
-            v2 = getByUV(im,uv2) > threshold
-            v3 = getByUV(im,uv3) > threshold
-            v4 = getByUV(im,uv4) > threshold
-            v5 = getByUV(im,uv5) > threshold
-            v6 = getByUV(im,uv6) > threshold
-            v7 = getByUV(im,uv7) > threshold
-            v8 = getByUV(im,uv8) > threshold
-            tris = get_marching_squares_triangles(
-                v3, v2, v7,
-                v1, v0, v4,
-                v8, v5, v6, offset = (x/cellsX,y/cellsY),size =1/cellsX)
-            
+            # Center (Used for saddle cases 5 and 10)
+            v_cc = getByUV(im, (u + s/2, v + s/2)) > threshold
 
+            # 2. Get the triangles
+            # Note: We pass the boolean values to the helper
+            # We use the midpoint/edges based on the helper's expectations
+            tris = get_marching_squares_triangles(
+                v_tl, False, v_tr, # Top row (mid-top is handled inside)
+                False, v_cc, False, # Mid row
+                v_bl, False, v_br, # Bottom row
+                size=s, offset=(u, v)
+            )
             
-            
-            for tri in tris:
-                turtle.penup()
-                for x1,y1, in tri:
-                    turtle.goto(x1*im.width*0.5,y1*im.height*0.5)
-                    turtle.pendown()
+            triangles.extend(tris)
+    return triangles
             
             
             
@@ -230,5 +218,12 @@ if __name__ == "__main__":
     """
     
     turtle.tracer(1)
-    ComputeMesh(im,seed)
-    turtle.mainloop()
+    tris = ComputeMesh(im,seed)
+    
+    mesh = JiggleMesh.Mesh()
+    mesh.setOrigin((seed[0],1-seed[1]))
+    mesh.setTriangles(tris)
+    mesh.addBindingPoint((seed[0],1-seed[1]))
+    
+    mesh.save("hair.jiggle")
+    #turtle.mainloop()

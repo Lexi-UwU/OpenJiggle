@@ -4,6 +4,8 @@ import math
 import time
 
 
+
+
 import turtle # TODO: Remove for release
 # TODO: Documentation for this code is required
 
@@ -26,7 +28,7 @@ class Point:
 class PhysicsPoint:
     def __init__(self):
         self.boundPoint = None
-        self.velX = 5
+        self.velX = 0
         self.velY = 0
         self.gravY = -1
         
@@ -34,7 +36,9 @@ class PhysicsPoint:
         self.boundPoint = point
     def tick(self, dt = 0.1):
         self.velY += self.gravY*dt
-        #self.collisions()
+        
+        self.collisions()
+        
         self.boundPoint.x += self.velX*dt
         self.boundPoint.y += self.velY*dt
         
@@ -139,6 +143,81 @@ class JiggleManager:
         self.fixed_dt = 0.01
         self.accumulator = 0.0
         
+    def AddObject(self,data,scale = 1):
+        points = []
+        springs = []
+        physPoints = []
+        
+        
+        bindingPointsPhys = []
+        bindingPoints = []
+    
+        for bindX,bindY in data["anchors"]:
+            bindingPoint = Point()
+            
+            bindingPoint.x = bindX * scale
+            bindingPoint.y = bindY * scale
+        
+            bindingPointPhys = PhysicsPoint()
+            bindingPointPhys.bind(bindingPoint)
+            
+            bindingPointsPhys.append(bindingPointPhys)
+            bindingPoints.append(bindingPoint)
+            
+            
+        self.bindingPoints.extend(bindingPoints)
+        self.bindingPointsPhys.extend(bindingPointsPhys)
+        
+        for x,y in data["points"]:
+            point = Point()
+            point.x = x * scale
+            point.y = y * scale
+            points.append(point)
+            physPoint = PhysicsPoint()
+            physPoint.bind(point)
+            physPoints.append(physPoint)
+            
+            
+            for bindingPointPhys in bindingPointsPhys:
+                #print(physPoint)
+                
+                distance = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(bindingPointPhys.boundPoint.asTuple(),physPoint.boundPoint.asTuple())]]))
+                
+                if distance < 0.2*scale or True:
+                    spring = Spring(physPoint,bindingPointPhys)
+                    spring.rest_length = distance
+                    spring.stiffness = 6
+                    spring.dampening = 0.8
+                    spring.mass = 0.2
+                    springs.append(spring)
+            
+            
+            
+        for point1 in physPoints:
+            for point2 in physPoints:
+                if point1 != point2:
+                    exists = False
+                    
+                    for spring in springs:
+                        if spring.p1 == point1 or spring.p1 == point2:
+                            if spring.p2 == point1 or spring.p2 == point2:
+                                exists = True
+                                break
+                    if exists:
+                        continue
+                    distance = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(point1.boundPoint.asTuple(),point2.boundPoint.asTuple())]]))
+                    if distance < 0.1*scale or True:
+
+                        spring = Spring(point1,point2)
+                        spring.rest_length = distance
+                        springs.append(spring)
+        self.springs.extend(springs)
+        self.points.extend(points)
+        self.physPoints.extend(physPoints)
+            
+            
+            
+        
         
         
     def AddCircle(self):
@@ -194,6 +273,8 @@ class JiggleManager:
         renderPoints = self.points.copy()
         renderPoints.extend(self.bindingPoints)
         turtle.color(0,1,0)
+        print(len(self.springs))
+        self.RenderSprings(self.springs)
         turtle.color(1,0,0)
         self.RenderPoints(renderPoints)
         if update:
