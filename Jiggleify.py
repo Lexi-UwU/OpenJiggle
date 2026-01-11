@@ -2,8 +2,11 @@
 import img
 import JiggleMesh
 
-def getByUV(im,uv):
-    return im.getPixel(int(uv[0]*im.width),int((1-uv[1])*im.height), "A")
+def getByUV(im, uv):
+    # Clamp the x and y indices to be within [0, width-1] and [0, height-1]
+    px = max(0, min(int(uv[0] * im.width), im.width - 1))
+    py = max(0, min(int((1 - uv[1]) * im.height), im.height - 1))
+    return im.getPixel(px, py, "A")
     
 
 
@@ -114,6 +117,91 @@ def get_marching_squares_triangles(
 
     return triangles
 
+def get_marching_squares_edges(
+    v_tl, v_tr, v_br, v_bl, v_cc, 
+    size=1.0, offset=(0, 0)
+):
+    x, y = offset
+    mid = size / 2.0
+    
+    # Midpoints of the edges
+    MT = (x + mid, y + size) # Top
+    MR = (x + size, y + mid) # Right
+    MB = (x + mid, y)        # Bottom
+    ML = (x, y + mid)        # Left
+    C  = (x + mid, y + mid)  # Center
+
+    case_index = (int(v_tl) << 3) | (int(v_tr) << 2) | (int(v_br) << 1) | (int(v_bl) << 0)
+
+    edges = []
+
+    # Cases based on standard Marching Squares segments
+    if case_index in [1, 14]: # BL only OR all except BL
+        edges = [(MB, ML)]
+    elif case_index in [2, 13]: # BR only OR all except BR
+        edges = [(MR, MB)]
+    elif case_index in [3, 12]: # Bottom half OR Top half
+        edges = [(ML, MR)]
+    elif case_index in [4, 11]: # TR only OR all except TR
+        edges = [(MT, MR)]
+    elif case_index == 5: # Saddle Case 1
+        if v_cc: edges = [(ML, MT), (MB, MR)]
+        else:    edges = [(ML, MB), (MT, MR)]
+    elif case_index in [6, 9]: # Right half OR Left half
+        edges = [(MT, MB)]
+    elif case_index in [7, 8]: # TL only OR all except TL
+        edges = [(ML, MT)]
+    elif case_index == 10: # Saddle Case 2
+        if v_cc: edges = [(ML, MB), (MT, MR)]
+        else:    edges = [(ML, MT), (MB, MR)]
+        
+    return edges
+
+
+def ComputeSpanningMesh(im, cellsY=20):
+    triangles = []
+    threshold = int(255 * 0.5)
+    s_y = 1.0 / cellsY
+    
+    previous_row = None
+
+    for i in range(cellsY + 1):
+        v = i * s_y
+        left_u = -1.0
+        right_u = -1.0
+        
+        # Scan from left to find first solid pixel
+        for step in range(101):
+            u_check = step / 100.0
+            if getByUV(im, (u_check, v)) > threshold:
+                left_u = u_check
+                break
+        
+        # Scan from right to find last solid pixel
+        for step in range(100, -1, -1):
+            u_check = step / 100.0
+            if getByUV(im, (u_check, v)) > threshold:
+                right_u = u_check
+                break
+
+        current_row = None
+        if left_u != -1 and right_u != -1:
+            current_row = ((left_u, v), (right_u, v))
+
+        # If we have a current row and a previous row, bridge them with triangles
+        if current_row and previous_row:
+            (L1, R1) = previous_row
+            (L2, R2) = current_row
+            
+            # Triangle 1: Left-Bottom, Right-Bottom, Left-Top
+            triangles.append((L1, R1, L2))
+            # Triangle 2: Right-Bottom, Right-Top, Left-Top
+            triangles.append((R1, R2, L2))
+            
+        previous_row = current_row
+
+    return triangles
+
 def ComputeMesh(im,seed):
     print(getByUV(im,seed))
     
@@ -218,7 +306,7 @@ if __name__ == "__main__":
 
     
     turtle.tracer(1)
-    tris = ComputeMesh(im,seed)
+    tris = ComputeSpanningMesh(im,cellsY = 16)
     
     mesh = JiggleMesh.Mesh()
     mesh.setOrigin((seed[0],1-seed[1]))

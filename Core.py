@@ -230,7 +230,7 @@ class JiggleManager:
                     if exists:
                         continue
                     distance = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(point1.boundPoint.asTuple(),point2.boundPoint.asTuple())]]))
-                    if distance < 0.1*scale or True:
+                    if distance < 0.4*scale:
 
                         spring = Spring(point1,point2)
                         spring.rest_length = distance
@@ -301,7 +301,7 @@ class JiggleManager:
         renderPoints.extend(self.bindingPoints)
         turtle.color(0,1,0)
         print(len(self.springs))
-        #self.RenderSprings(self.springs)
+        self.RenderSprings(self.springs)
         turtle.color(1,0,0)
         self.RenderPoints(renderPoints)
         if update:

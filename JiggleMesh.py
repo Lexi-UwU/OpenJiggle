@@ -28,8 +28,9 @@ class Mesh:
 	        json.dump(save_data, f, ensure_ascii=False, indent=4)
     def addBindingPoint(self,point):
 	    self.anchorPoints.append([x-y for x,y in zip(point,self.origin )])
-	    for theta in range(0,360,int(360/10)):
-	        self.anchorPoints.append([(x-y)+z for x,y,z in zip(point,self.origin ,(math.sin(math.radians(theta))*0.2,math.cos(math.radians(theta))*0.2))])
+	    for dist in range( 1,4):
+	        for theta in range(0,360,int(360/10)):
+	            self.anchorPoints.append([(x-y)+z for x,y,z in zip(point,self.origin ,(math.sin(math.radians(theta))*(dist/20),math.cos(math.radians(theta))*(dist/20)))])
     def setTriangles(self,triangles):
         self.triangles = triangles
         self.points = []
