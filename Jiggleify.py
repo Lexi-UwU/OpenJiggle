@@ -192,14 +192,14 @@ if __name__ == "__main__":
     
     
     
-    seed = (0.45,0.3)
+    seed = (0.45,0.1)
     
     
     import turtle
     print(im.getPixel(0,0,"RGB"))
     turtle.colormode(255)
     
-    """
+
     turtle.tracer(im.width)
     turtle.penup()
     scale = 0.5
@@ -215,7 +215,7 @@ if __name__ == "__main__":
     turtle.goto(seed[0]*im.width*scale,(1-seed[1])*im.width*scale)
     turtle.color(255,0,0)
     turtle.dot()
-    """
+
     
     turtle.tracer(1)
     tris = ComputeMesh(im,seed)
@@ -226,4 +226,4 @@ if __name__ == "__main__":
     mesh.addBindingPoint((seed[0],1-seed[1]))
     
     mesh.save("hair.jiggle")
-    #turtle.mainloop()
+    turtle.mainloop()

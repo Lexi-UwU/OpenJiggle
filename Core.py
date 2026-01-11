@@ -13,6 +13,7 @@ class Point:
 	def __init__(self,x = 0, y = 0):
 		self.x = x
 		self.y = y
+
 	def _getVal(self,val,name = "unnamed"):
 		if (self.x != None):
 			return val
@@ -32,16 +33,34 @@ class PhysicsPoint:
         self.velY = 0
         self.gravY = -1
         
+        self.anchored = False
+        self.anchor_point = None
+        self.anchor_x = 0
+        self.anchor_y = 0
+        
     def bind(self,point):
         self.boundPoint = point
     def tick(self, dt = 0.1):
         self.velY += self.gravY*dt
         
-        self.collisions()
+        #self.collisions()
         
         self.boundPoint.x += self.velX*dt
         self.boundPoint.y += self.velY*dt
         
+        #print(self.anchored)
+        if self.anchored:
+            print("BINDING")
+            self.boundPoint.x = self.anchor_x + self.anchor_point.x
+            self.boundPoint.y = self.anchor_y + self.anchor_point.y
+            print(self.boundPoint.x,self.boundPoint.y)
+    def setAnchorPoint(self,point):
+
+        self.anchor_x = self.boundPoint.x - point.x
+        self.anchor_y = self.boundPoint.y - point.y
+        self.anchored = True
+        self.anchor_point = point
+
     def collisions(self):
         #return
         if self.boundPoint.y < -20:
@@ -143,7 +162,9 @@ class JiggleManager:
         self.fixed_dt = 0.01
         self.accumulator = 0.0
         
-    def AddObject(self,data,scale = 1):
+        self.anchors = {}
+        
+    def AddObject(self,data,scale = 1, anchor_point = Point()):
         points = []
         springs = []
         physPoints = []
@@ -161,8 +182,11 @@ class JiggleManager:
             bindingPointPhys = PhysicsPoint()
             bindingPointPhys.bind(bindingPoint)
             
+            bindingPointPhys.setAnchorPoint(anchor_point)
+            
             bindingPointsPhys.append(bindingPointPhys)
             bindingPoints.append(bindingPoint)
+            
             
             
         self.bindingPoints.extend(bindingPoints)
@@ -183,11 +207,11 @@ class JiggleManager:
                 
                 distance = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(bindingPointPhys.boundPoint.asTuple(),physPoint.boundPoint.asTuple())]]))
                 
-                if distance < 0.2*scale or True:
+                if distance < 0.5*scale or True:
                     spring = Spring(physPoint,bindingPointPhys)
                     spring.rest_length = distance
-                    spring.stiffness = 6
-                    spring.dampening = 0.8
+                    spring.stiffness = 32
+                    spring.dampening = 8
                     spring.mass = 0.2
                     springs.append(spring)
             
@@ -211,6 +235,9 @@ class JiggleManager:
                         spring = Spring(point1,point2)
                         spring.rest_length = distance
                         springs.append(spring)
+                        spring.stiffness = 6
+                        spring.dampening = 2
+                        spring.mass = 0.2
         self.springs.extend(springs)
         self.points.extend(points)
         self.physPoints.extend(physPoints)
@@ -274,7 +301,7 @@ class JiggleManager:
         renderPoints.extend(self.bindingPoints)
         turtle.color(0,1,0)
         print(len(self.springs))
-        self.RenderSprings(self.springs)
+        #self.RenderSprings(self.springs)
         turtle.color(1,0,0)
         self.RenderPoints(renderPoints)
         if update:
@@ -294,12 +321,14 @@ class JiggleManager:
             for point in self.physPoints:
                 point.tick(self.fixed_dt)
             
-
-            for boundOffset, bindingPoint, bindingPointPhys in zip(self.boundOffsets,self.bindingPoints,self.bindingPointsPhys):
-                bindingPoint.x = boundOffset[0]+math.sin(math.radians(currentTime*40))*5
-                bindingPoint.y = boundOffset[1]+math.sin(math.radians(currentTime*80))*10
-                bindingPointPhys.velX = 0
-                bindingPointPhys.velY = 0
+            for bindingPointPhys in self.bindingPointsPhys:
+                bindingPointPhys.tick()
+            #for boundOffset, bindingPoint, bindingPointPhys in zip(self.boundOffsets,self.bindingPoints,self.bindingPointsPhys):
+                
+                #bindingPoint.x = boundOffset[0]+math.sin(math.radians(currentTime*40))*5
+                #bindingPoint.y = boundOffset[1]+math.sin(math.radians(currentTime*80))*10
+                #bindingPointPhys.velX = 0
+                #bindingPointPhys.velY = 0
                 
 
 

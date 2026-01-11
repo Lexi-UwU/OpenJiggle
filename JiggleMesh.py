@@ -1,5 +1,5 @@
 import json
-
+import math
 
 
 
@@ -12,7 +12,7 @@ class Mesh:
         self.triIndexes = []
         self.origin = (0,0)
     def setOrigin(self,origin):
-        self.orgin = origin
+        self.origin = origin
     def load(self,path):
 	    with open(path) as f:
 	        self.data = json.load(f)
@@ -28,15 +28,17 @@ class Mesh:
 	        json.dump(save_data, f, ensure_ascii=False, indent=4)
     def addBindingPoint(self,point):
 	    self.anchorPoints.append([x-y for x,y in zip(point,self.origin )])
-	    self.anchorPoints.append([(x-y)+z for x,y,z in zip(point,self.origin ,(0.1,0))])
+	    for theta in range(0,360,int(360/10)):
+	        self.anchorPoints.append([(x-y)+z for x,y,z in zip(point,self.origin ,(math.sin(math.radians(theta))*0.2,math.cos(math.radians(theta))*0.2))])
     def setTriangles(self,triangles):
         self.triangles = triangles
         self.points = []
         for tri in self.triangles:
             #print(tri)
             for point in tri:
+                point = [x-y for x,y in zip(point,self.origin )]
                 if point not in self.points:
-                    point = [x-y for x,y in zip(point,self.origin )]
+                    
                     self.points.append(point)
         #self.points = (dict(self.points))
         #print(self.points)

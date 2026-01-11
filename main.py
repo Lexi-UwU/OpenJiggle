@@ -7,13 +7,16 @@ if __name__ == "__main__":
     
 
     jiggle = JiggleManager()
-    jiggle.AddCircle()
+    #jiggle.AddCircle()
     
 
     
     mesh = JiggleMesh.Mesh()
     mesh.load("hair.jiggle")
-    jiggle.AddObject(mesh.data, 30)
+    
+    anchor = Point()
+    
+    jiggle.AddObject(mesh.data, 30, anchor)
 
 
     startTime = time.time()
@@ -31,3 +34,5 @@ if __name__ == "__main__":
         
         
         jiggle.tick(dt,time.time()-simStartTime)
+        anchor.x = math.sin(math.radians((time.time()-simStartTime)*40))*5
+        anchor.y = math.sin(math.radians((time.time()-simStartTime)*80))*10
