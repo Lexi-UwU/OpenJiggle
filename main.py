@@ -27,23 +27,30 @@ class Point:
 class PhysicsPoint:
     def __init__(self):
         self.boundPoint = None
-        self.velX = 0
+        self.velX = 5
         self.velY = 0
-        self.gravY = 0.0
+        self.gravY = -1
         
     def bind(self,point):
         self.boundPoint = point
     def tick(self, dt = 0.1):
-        self.velY -= self.gravY*dt
-        self.collisions()
+        self.velY += self.gravY*dt
+        #self.collisions()
         self.boundPoint.x += self.velX*dt
         self.boundPoint.y += self.velY*dt
         
     def collisions(self):
-        return
-        if self.boundPoint.y < -10:
-            self.boundPoint.y  = -10
-            self.velY = abs(self.velY)*0.5
+        #return
+        if self.boundPoint.y < -20:
+            self.boundPoint.y  = -20
+            self.velY = abs(self.velY)*0.9
+                #return
+        if self.boundPoint.x < -20:
+            self.boundPoint.x  = -20
+            self.velX = abs(self.velX)*0.9
+        if self.boundPoint.x > 20:
+            self.boundPoint.x  = 20
+            self.velX = abs(self.velX)*0.9
     
 class Spring:
     def __init__(self,point1,point2): # These are physics points and not normal points
@@ -58,7 +65,7 @@ class Spring:
         direction = [v1-v2 for v1,v2 in zip(self.p1.boundPoint.asTuple(),self.p2.boundPoint.asTuple())]
         current_distance = math.sqrt(sum([x**2 for x in direction]))
         
-        print(current_distance)
+        #print(current_distance)
         
         if current_distance != 0:
             unit_direction = [v1/current_distance for v1 in direction]
@@ -80,7 +87,52 @@ class Spring:
         
 
 
+def GenerateCircle(bindingPointsPhys):
+    points = []
+    springs = []
+    physPoints = []
+    for theta in range(0,360,int(360/8)):
+    
+        for dis in range(8,12,2):
+            point = Point()
+            point.x = math.sin(math.radians(theta))*dis
+            point.y = math.cos(math.radians(theta))*dis
+            points.append(point)
+            physPoint = PhysicsPoint()
+            physPoint.bind(point)
+            physPoints.append(physPoint)
+            
+            for bindingPointPhys in bindingPointsPhys:
+            
+                spring = Spring(physPoint,bindingPointPhys)
+                spring.rest_length = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(bindingPointPhys.boundPoint.asTuple(),physPoint.boundPoint.asTuple())]]))
+                spring.stiffness = 1.0
+                spring.dampening = 1.0
+                spring.mass = 0.2
+                springs.append(spring)
+            
+    for point1 in physPoints:
+        for point2 in physPoints:
+            if point1 != point2:
+                exists = False
+                for spring in springs:
+                    if spring.p1 == point1 or spring.p1 == point2:
+                        if spring.p2 == point1 or spring.p2 == point2:
+                            exists = True
+                            break
+                if exists:
+                    continue
+                spring = Spring(point1,point2)
+                spring.rest_length = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(point1.boundPoint.asTuple(),point2.boundPoint.asTuple())]]))
+                spring.stiffness = 1.0
+                spring.dampening = 0.8
+                spring.mass = 1.0
+                springs.append(spring)
+    return points,physPoints,springs
+    
 
+
+    
 
 
 
@@ -106,36 +158,63 @@ if __name__ == "__main__":
         turtle.tracer(0)
         turtle.clear()
         RenderPoints(points)
-        RenderSprings(springs)
+        #RenderSprings(springs)
         turtle.update()
         
+    bindingPoints = []
+    bindingPointsPhys = []
+    
+    boundOffsets = []
 
-    point1 = Point()
-    point1Phys = PhysicsPoint()
-    point1Phys.velX = -1
+    for x in range(0,360,int(360/8)):
+        print(x)
+        
+        bindingPoint = Point()
+        bindingPoint.x += math.sin(math.radians(x))*2
+        bindingPoint.y += math.cos(math.radians(x))*2
+        bindingPointPhys = PhysicsPoint()
+        bindingPointPhys.bind(bindingPoint)
+        
+        bindingPointsPhys.append(bindingPointPhys)
+        bindingPoints.append(bindingPoint)
+        
+        boundOffsets.append((bindingPoint.x,bindingPoint.y))
     
-    point2 = Point()
-    point2Phys = PhysicsPoint()
-    point2Phys.velX = -1
     
+    points,physPoints,springs = GenerateCircle(bindingPointsPhys)
     
-
-    point1Phys.bind(point1)
-    point2Phys.bind(point2)
+    import time
+    startTime = time.time()
     
-    spring1 = Spring(point1Phys,point2Phys)
+    sub_steps = 8
     
     while True:
+        time.sleep(0.1)
+        dt = time.time() - startTime
+        startTime = time.time()
+        #print(1/dt)
     
-        Render([point1, point2],[spring1])
+        renderPoints = points.copy()
+        renderPoints.extend(bindingPoints)
+    
+        Render(renderPoints,springs)
         
-        point1Phys.tick(0.01)
-        point2Phys.tick(0.01)
+        #dt = 0.01
         
-        spring1.tick(0.01)
+        bindingPointPhys.tick(dt)
+        sub_dt = dt/sub_steps
+        for _ in range(sub_steps):
         
-        point2.x = 0
-        point2.y = 0
-        point2Phys.velX = 0
-        point2Phys.velY = 0
-        
+            for spring in springs:
+                spring.tick(sub_dt)
+            for point in physPoints:
+                point.tick(sub_dt)
+            
+            
+
+            for boundOffset, bindingPoint, bindingPointPhys in zip(boundOffsets,bindingPoints,bindingPointsPhys):
+                bindingPoint.x = boundOffset[0]+math.sin(math.radians(time.time()*10))*40
+                bindingPoint.y = boundOffset[1]
+                bindingPointPhys.velX = 0
+                bindingPointPhys.velY = 0
+                
