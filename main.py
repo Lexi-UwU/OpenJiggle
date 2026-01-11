@@ -2,6 +2,10 @@ import sys
 import warnings
 import math
 
+
+
+import turtle # TODO: Remove for release
+
 # TODO: seperate into multible files and orginise
 
 
@@ -91,9 +95,9 @@ def GenerateCircle(bindingPointsPhys):
     points = []
     springs = []
     physPoints = []
-    for theta in range(0,360,int(360/8)):
+    for theta in range(0,360,int(360/16)):
     
-        for dis in range(8,12,2):
+        for dis in range(8,12,4):
             point = Point()
             point.x = math.sin(math.radians(theta))*dis
             point.y = math.cos(math.radians(theta))*dis
@@ -106,8 +110,8 @@ def GenerateCircle(bindingPointsPhys):
             
                 spring = Spring(physPoint,bindingPointPhys)
                 spring.rest_length = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(bindingPointPhys.boundPoint.asTuple(),physPoint.boundPoint.asTuple())]]))
-                spring.stiffness = 1.0
-                spring.dampening = 1.0
+                spring.stiffness = 6
+                spring.dampening = 0.8
                 spring.mass = 0.2
                 springs.append(spring)
             
@@ -124,28 +128,64 @@ def GenerateCircle(bindingPointsPhys):
                     continue
                 spring = Spring(point1,point2)
                 spring.rest_length = math.sqrt(sum([x**2 for x in [v1-v2 for v1,v2 in zip(point1.boundPoint.asTuple(),point2.boundPoint.asTuple())]]))
-                spring.stiffness = 1.0
-                spring.dampening = 0.8
-                spring.mass = 1.0
+                #spring.stiffness = 1.0
+                #spring.dampening = 0.8
+                #spring.mass = 1.0
                 springs.append(spring)
     return points,physPoints,springs
     
 
 
-    
+class JiggleManager:
+    def __init__(self):
+        self.springs = []
+        self.points = []
+        self.physPoints = []
+        self.bindingPoints = []
+        self.boundOffsets = []
+        self.bindingPointsPhys = []
+        self.sub_steps = 8
+        
+        
+        
+    def AddCircle(self):
+        bindingPoints = []
+        bindingPointsPhys = []
+        
+        boundOffsets = []
 
-
-
-if __name__ == "__main__":
-    import turtle
-    def RenderPoints(points):
+        for x in range(0,360,int(360/8)):
+            print(x)
+            
+            bindingPoint = Point()
+            bindingPoint.x += math.sin(math.radians(x))*2
+            bindingPoint.y += math.cos(math.radians(x))*2
+            bindingPointPhys = PhysicsPoint()
+            bindingPointPhys.bind(bindingPoint)
+            
+            bindingPointsPhys.append(bindingPointPhys)
+            bindingPoints.append(bindingPoint)
+            
+            boundOffsets.append((bindingPoint.x,bindingPoint.y))
+        
+        
+        points,physPoints,springs = GenerateCircle(bindingPointsPhys)
+        print("Generated Circle")
+        self.boundOffsets.extend(boundOffsets)
+        self.points.extend(points)
+        self.physPoints.extend(physPoints)
+        self.springs.extend(springs)
+        self.bindingPoints.extend(bindingPoints)
+        self.bindingPointsPhys.extend(bindingPointsPhys)
+        
+    def RenderPoints(self,points):
         turtle.penup()
         
         for point in points:
             #print(point.x,point.y)
             turtle.goto(point.x*10,point.y*10)
             turtle.dot()
-    def RenderSprings(springs):
+    def RenderSprings(self,springs):
         for spring in springs:
             p1 = spring.p1.boundPoint
             p2 = spring.p2.boundPoint
@@ -154,34 +194,45 @@ if __name__ == "__main__":
             turtle.pendown()
             turtle.goto(p2.getX()*10,p2.getY()*10)
             turtle.penup()
-    def Render(points,springs):
+    def Render(self):
         turtle.tracer(0)
         turtle.clear()
-        RenderPoints(points)
-        #RenderSprings(springs)
+        renderPoints = self.points.copy()
+        renderPoints.extend(self.bindingPoints)
+        turtle.color(0,1,0)
+        self.RenderSprings(self.springs)
+        turtle.color(1,0,0)
+        self.RenderPoints(renderPoints)
+        
         turtle.update()
         
-    bindingPoints = []
-    bindingPointsPhys = []
-    
-    boundOffsets = []
+    def tick(self,dt):
+        sub_dt = dt/self.sub_steps
+        for _ in range(sub_steps):
+        
+            for spring in self.springs:
+                spring.tick(sub_dt)
+            for point in self.physPoints:
+                point.tick(sub_dt)
+            
+            
 
-    for x in range(0,360,int(360/8)):
-        print(x)
-        
-        bindingPoint = Point()
-        bindingPoint.x += math.sin(math.radians(x))*2
-        bindingPoint.y += math.cos(math.radians(x))*2
-        bindingPointPhys = PhysicsPoint()
-        bindingPointPhys.bind(bindingPoint)
-        
-        bindingPointsPhys.append(bindingPointPhys)
-        bindingPoints.append(bindingPoint)
-        
-        boundOffsets.append((bindingPoint.x,bindingPoint.y))
+            for boundOffset, bindingPoint, bindingPointPhys in zip(self.boundOffsets,self.bindingPoints,self.bindingPointsPhys):
+                bindingPoint.x = boundOffset[0]+math.sin(math.radians(time.time()*40))*5
+                bindingPoint.y = boundOffset[1]+math.sin(math.radians(time.time()*80))*10
+                bindingPointPhys.velX = 0
+                bindingPointPhys.velY = 0
+                
+
+
+if __name__ == "__main__":
+    
+
+    jiggle = JiggleManager()
+    jiggle.AddCircle()
+
     
     
-    points,physPoints,springs = GenerateCircle(bindingPointsPhys)
     
     import time
     startTime = time.time()
@@ -189,32 +240,15 @@ if __name__ == "__main__":
     sub_steps = 8
     
     while True:
-        time.sleep(0.1)
+        #time.sleep(0.1)
         dt = time.time() - startTime
         startTime = time.time()
-        #print(1/dt)
+        print(1/dt)
     
-        renderPoints = points.copy()
-        renderPoints.extend(bindingPoints)
-    
-        Render(renderPoints,springs)
+        #renderPoints = points.copy()
+        #renderPoints.extend(bindingPoints)
+        jiggle.Render()
+        #Render(renderPoints,springs)
         
         #dt = 0.01
-        
-        bindingPointPhys.tick(dt)
-        sub_dt = dt/sub_steps
-        for _ in range(sub_steps):
-        
-            for spring in springs:
-                spring.tick(sub_dt)
-            for point in physPoints:
-                point.tick(sub_dt)
-            
-            
-
-            for boundOffset, bindingPoint, bindingPointPhys in zip(boundOffsets,bindingPoints,bindingPointsPhys):
-                bindingPoint.x = boundOffset[0]+math.sin(math.radians(time.time()*10))*40
-                bindingPoint.y = boundOffset[1]
-                bindingPointPhys.velX = 0
-                bindingPointPhys.velY = 0
-                
+        jiggle.tick(dt)
