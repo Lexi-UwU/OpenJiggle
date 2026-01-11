@@ -145,6 +145,8 @@ class JiggleManager:
         self.boundOffsets = []
         self.bindingPointsPhys = []
         self.sub_steps = 8
+        self.fixed_dt = 0.005
+        self.accumulator = 0.0
         
         
         
@@ -194,32 +196,36 @@ class JiggleManager:
             turtle.pendown()
             turtle.goto(p2.getX()*10,p2.getY()*10)
             turtle.penup()
-    def Render(self):
+    def Render(self,clear = True,update = True):
         turtle.tracer(0)
-        turtle.clear()
+        if clear:
+            turtle.clear()
         renderPoints = self.points.copy()
         renderPoints.extend(self.bindingPoints)
         turtle.color(0,1,0)
-        self.RenderSprings(self.springs)
+        #self.RenderSprings(self.springs)
         turtle.color(1,0,0)
         self.RenderPoints(renderPoints)
+        if update:
+            turtle.update()
         
-        turtle.update()
-        
-    def tick(self,dt):
-        sub_dt = dt/self.sub_steps
-        for _ in range(sub_steps):
+    def tick(self,dt,currentTime):
+        self.accumulator += dt
+        #print(sub_dt)
+        #for _ in range(sub_steps):
+        while self.accumulator >= self.fixed_dt:
+            self.accumulator -= self.fixed_dt
         
             for spring in self.springs:
-                spring.tick(sub_dt)
+                spring.tick(self.fixed_dt)
             for point in self.physPoints:
-                point.tick(sub_dt)
+                point.tick(self.fixed_dt)
             
             
 
             for boundOffset, bindingPoint, bindingPointPhys in zip(self.boundOffsets,self.bindingPoints,self.bindingPointsPhys):
-                bindingPoint.x = boundOffset[0]+math.sin(math.radians(time.time()*40))*5
-                bindingPoint.y = boundOffset[1]+math.sin(math.radians(time.time()*80))*10
+                bindingPoint.x = boundOffset[0]+math.sin(math.radians(currentTime*40))*5
+                bindingPoint.y = boundOffset[1]+math.sin(math.radians(currentTime*80))*10
                 bindingPointPhys.velX = 0
                 bindingPointPhys.velY = 0
                 
@@ -230,6 +236,9 @@ if __name__ == "__main__":
 
     jiggle = JiggleManager()
     jiggle.AddCircle()
+    
+    jiggleLowFps = JiggleManager()
+    jiggleLowFps.AddCircle()
 
     
     
@@ -237,18 +246,28 @@ if __name__ == "__main__":
     import time
     startTime = time.time()
     
-    sub_steps = 8
+    simStartTime = time.time()
+    
+    LastRenderTime = 0
     
     while True:
-        #time.sleep(0.1)
+
         dt = time.time() - startTime
         startTime = time.time()
-        print(1/dt)
+        #print(1/dt)
     
         #renderPoints = points.copy()
         #renderPoints.extend(bindingPoints)
-        jiggle.Render()
+        jiggle.Render(update = False)
+        
+        jiggleLowFps.Render(clear = False)
+        
+        jiggle.tick(dt,time.time()-simStartTime)
         #Render(renderPoints,springs)
         
         #dt = 0.01
-        jiggle.tick(dt)
+        
+        if time.time()-LastRenderTime > 0.2:
+            print(time.time()-LastRenderTime)
+            jiggleLowFps.tick(time.time()-simStartTime,time.time()-simStartTime)
+            LastRenderTime = time.time()
